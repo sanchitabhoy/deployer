@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResQ Vision AI</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+
+    <!-- Custom CSS -->
+    <style>
+        body {
+            background: linear-gradient(to right, #044288, #141e30);
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 800px;
+            margin-top: 50px;
+        }
+
+        .card {
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .card-header {
+            font-weight: bold;
+            font-size: 1.3rem;
+            background: linear-gradient(to right, #0077b6, #00b4d8);
+            color: white;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .card-body {
+            background-color: #1a2a4a;
+            padding: 25px;
+            border-radius: 0 0 12px 12px;
+        }
+
+        .btn-upload, .btn-location {
+            background-color: #ff5722;
+            color: white;
+            font-size: 1.1rem;
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            width: 100%;
+            transition: 0.3s;
+        }
+
+        .btn-upload:hover, .btn-location:hover {
+            background-color: #ff8a50;
+            transform: scale(1.05);
+        }
+
+        .count-display {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .video-container {
+            display: none;
+            margin-top: 20px;
+        }
+
+        #map {
+            height: 300px;
+            margin-top: 20px;
+            border-radius: 8px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            color: #aaa;
+            font-weight: 500;
+        }
+
+        .text-center h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #0077b6, #00b4d8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .text-center p {
+            font-size: 1.1rem;
+            color: #ccc;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Title -->
+    <div class="text-center mb-4">
+        <h1>ResQ Vision AI</h1>
+        <p>Upload a video to detect victims and saviors in real-time.</p>
+    </div>
+
+    <!-- Video Upload Section -->
+    <div class="card">
+        <div class="card-header">Upload Video for Detection</div>
+        <div class="card-body">
+            <form id="video-upload-form" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="video" class="form-label">Choose a Video File</label>
+                    <input type="file" class="form-control" name="video" id="video" accept="video/*" required>
+                </div>
+                <button type="button" class="btn-upload" onclick="uploadVideo()">Upload Video</button>
+            </form>
+
+            <div class="video-container" id="video-preview-container">
+                <video id="video-preview" controls width="100%">
+                    <source id="video-source" src="" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+        </div>
+    </div>
+
+    <!-- Count Display Section -->
+    <div class="card">
+        <div class="card-header">Detection Results</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-6 mb-3">
+                    <p class="count-display">Victim, Fine: <span id="victimFineCount">0</span></p>
+                </div>
+                <div class="col-6 mb-3">
+                    <p class="count-display">Victim, Critical: <span id="victimCriticalCount">0</span></p>
+                </div>
+                <div class="col-6 mb-3">
+                    <p class="count-display">Savior, Fine: <span id="saviorFineCount">0</span></p>
+                </div>
+                <div class="col-6 mb-3">
+                    <p class="count-display">Savior, Critical: <span id="saviorCriticalCount">0</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Location Section -->
+    <div class="card">
+        <div class="card-header">Get Current Location</div>
+        <div class="card-body">
+            <button class="btn-location" onclick="showLocationOnMap()">Get Current Location</button>
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Developed by ❤️ Team SMS </p>
+    </div>
+</div>
+
+<!-- JS Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+
+<script>
+    function uploadVideo() {
+        const formData = new FormData(document.getElementById('video-upload-form'));
+        fetch('/upload', { method: 'POST', body: formData })
+        .then(response => response.json())
+        .then(data => {
+            if(data.message==="Video uploaded and processing started"){
+                alert("Video uploaded successfully.");
+                showVideoPreview();
+            } else {
+                alert("Error uploading video.");
+            }
+        }).catch(error => { alert("Error: "+error); });
+    }
+
+    function showVideoPreview() {
+        const fileInput = document.getElementById("video");
+        const file = fileInput.files[0];
+        if(file){
+            const videoPreview = document.getElementById("video-preview");
+            const videoSource = document.getElementById("video-source");
+            videoSource.src = URL.createObjectURL(file);
+            document.getElementById("video-preview-container").style.display = "block";
+            videoPreview.load();
+            videoPreview.play();
+        }
+    }
+
+    // Map integration
+    let map;
+    let circle;
+    let radius = 100;
+
+    function showLocationOnMap() {
+        if(navigator.geolocation){
+            navigator.geolocation.getCurrentPosition(function(position){
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+
+                if(!map){
+                    map = L.map('map').setView([lat, lon], 13);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+                }
+
+                L.marker([lat, lon]).addTo(map)
+                 .bindPopup("You are here!").openPopup();
+
+                if(!circle){
+                    circle = L.circle([lat, lon], {radius: radius}).addTo(map);
+                } else {
+                    circle.setLatLng([lat, lon]);
+                }
+
+                setInterval(()=>{ radius += 10; circle.setRadius(radius); }, 5000);
+            });
+        } else { alert("Geolocation is not supported."); }
+    }
+
+    // Fetch counts periodically
+    setInterval(()=>{
+        fetch('/counts').then(res=>res.json()).then(data=>{
+            document.getElementById("victimFineCount").innerText=data["Victim, Fine"];
+            document.getElementById("victimCriticalCount").innerText=data["Victim, Critical"];
+            document.getElementById("saviorFineCount").innerText=data["Savior, Fine"];
+            document.getElementById("saviorCriticalCount").innerText=data["Savior, Critical"];
+        });
+    },1000);
+</script>
+
+</body>
+</html>
